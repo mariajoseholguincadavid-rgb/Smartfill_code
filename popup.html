@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <title>SmartFill</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+    :root { --bg:#f7f7f7; --white:#fff; --border:#e2e2e2; --text:#111; --sub:#777; --accent:#2563eb; --accent2:#1d4ed8; --good:#16a34a; --danger:#dc2626; --warn:#c2410c; --r:8px; }
+    body { width:380px; max-height:600px; font-family:'DM Sans',sans-serif; font-size:13px; color:var(--text); background:var(--bg); display:flex; flex-direction:column; }
+    .hdr { display:flex; align-items:center; gap:8px; padding:12px 15px; background:var(--white); border-bottom:1px solid var(--border); font-weight:600; font-size:14px; flex-shrink:0; }
+    .logo { width:26px; height:26px; background:var(--accent); border-radius:7px; display:flex; align-items:center; justify-content:center; }
+    .logo svg { width:13px; height:13px; stroke:#fff; fill:none; stroke-width:2.3; stroke-linecap:round; stroke-linejoin:round; }
+    .tabs { display:flex; background:var(--white); border-bottom:1px solid var(--border); flex-shrink:0; }
+    .tab { flex:1; padding:9px 4px; font-size:12px; font-weight:500; color:var(--sub); border:none; background:none; cursor:pointer; border-bottom:2px solid transparent; transition:.15s; font-family:inherit; }
+    .tab.on { color:var(--accent); border-bottom-color:var(--accent); }
+    .content { flex:1; overflow-y:auto; }
+    .panel { display:none; padding:14px; flex-direction:column; gap:10px; }
+    .panel.on { display:flex; }
+    .lbl { font-size:11px; font-weight:500; color:var(--sub); text-transform:uppercase; letter-spacing:.3px; margin-bottom:4px; display:block; }
+    input[type=text], input[type=email], input[type=tel], input[type=date], input[type=number], input[type=url], input[type=password], select, textarea {
+      width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:var(--r);
+      font-family:inherit; font-size:13px; color:var(--text); background:var(--white); outline:none; transition:.15s;
+    }
+    textarea { min-height:60px; resize:vertical; }
+    input:focus, select:focus, textarea:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(37,99,235,.1); }
+    .btn { width:100%; padding:10px; border-radius:var(--r); font-family:inherit; font-size:13px; font-weight:500; cursor:pointer; border:none; display:flex; align-items:center; justify-content:center; gap:6px; transition:.15s; }
+    .btn svg { width:14px; height:14px; flex-shrink:0; }
+    .primary { background:var(--accent); color:#fff; }
+    .primary:hover { background:var(--accent2); }
+    .ghost { background:var(--white); border:1px solid var(--border); color:var(--text); }
+    .ghost:hover { background:#f0f0f0; }
+
+    /* Secciones de CV plegables */
+    .section { background:var(--white); border:1px solid var(--border); border-radius:var(--r); overflow:hidden; }
+    .section-h { display:flex; align-items:center; justify-content:space-between; padding:10px 12px; cursor:pointer; font-weight:600; font-size:12px; }
+    .section-h:hover { background:#fafafa; }
+    .section-h .chev { transition:.2s; }
+    .section.open .chev { transform:rotate(90deg); }
+    .section-body { display:none; padding:0 12px 12px 12px; flex-direction:column; gap:8px; }
+    .section.open .section-body { display:flex; }
+    .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+
+    /* Vista de rellenar */
+    .field-row { background:var(--white); border:1px solid var(--border); border-radius:var(--r); padding:10px 11px; }
+    .field-label { font-size:11px; font-weight:600; color:var(--sub); display:flex; align-items:center; gap:5px; margin-bottom:4px; flex-wrap:wrap; }
+    .field-label .pill { background:#f1f5ff; color:var(--accent); font-size:10px; padding:1px 6px; border-radius:10px; font-weight:600; }
+    .field-label .matched { background:#dcfce7; color:var(--good); }
+
+    .saved-card { display:flex; align-items:center; gap:10px; padding:9px 11px; background:var(--white); border:1px solid var(--border); border-radius:var(--r); }
+    .saved-icon { width:30px; height:30px; border-radius:7px; background:#eff6ff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; color:var(--accent); flex-shrink:0; }
+    .saved-info { flex:1; min-width:0; }
+    .saved-domain { font-weight:600; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .saved-fields { font-size:11px; color:var(--sub); }
+    .saved-btns { display:flex; gap:2px; }
+    .ibtn { width:28px; height:28px; border:none; background:none; border-radius:6px; cursor:pointer; display:flex; align-items:center; justify-content:center; color:var(--sub); transition:.15s; }
+    .ibtn:hover { background:#eee; color:var(--text); }
+    .ibtn.del:hover { background:#fef2f2; color:var(--danger); }
+    .ibtn svg { width:14px; height:14px; }
+
+    .empty { text-align:center; padding:22px 0; color:var(--sub); font-size:12px; line-height:1.6; }
+    .info-bar { font-size:11px; padding:8px 10px; border-radius:var(--r); background:#eff6ff; border:1px solid #bfdbfe; color:var(--accent); font-weight:500; display:flex; align-items:center; gap:6px; }
+    .info-bar .site-name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .info-bar .rescan-btn { background:#fff; border:1px solid #bfdbfe; color:var(--accent); border-radius:6px; padding:3px 8px; font-size:11px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:4px; font-family:inherit; flex-shrink:0; transition:.15s; }
+    .info-bar .rescan-btn:hover { background:var(--accent); color:#fff; }
+    .info-bar .rescan-btn svg { width:11px; height:11px; }
+    .info-bar .rescan-btn.spinning svg { animation:spin .8s linear infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .warn-bar { font-size:11px; padding:8px 10px; border-radius:var(--r); background:#fff7ed; border:1px solid #fed7aa; color:var(--warn); }
+    .success-bar { font-size:11px; padding:8px 10px; border-radius:var(--r); background:#f0fdf4; border:1px solid #bbf7d0; color:var(--good); font-weight:500; }
+    .divider { height:1px; background:var(--border); }
+
+    #toast { position:fixed; bottom:12px; left:50%; transform:translateX(-50%) translateY(12px); background:#111; color:#fff; font-size:12px; font-weight:500; padding:8px 16px; border-radius:20px; opacity:0; transition:.2s; pointer-events:none; white-space:nowrap; z-index:99; max-width:90%; }
+    #toast.on { opacity:1; transform:translateX(-50%) translateY(0); }
+
+    .help { font-size:11px; color:var(--sub); line-height:1.5; }
+    .badge { display:inline-block; background:var(--good); color:#fff; font-size:10px; font-weight:600; padding:2px 6px; border-radius:8px; margin-left:4px; }
+  </style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="logo">
+    <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+  </div>
+  SmartFill <span class="badge">CV</span>
+</div>
+
+<div class="tabs">
+  <button class="tab on" id="t0">Rellenar</button>
+  <button class="tab"    id="t1">Mi CV</button>
+  <button class="tab"    id="t2">Guardadas</button>
+</div>
+
+<div class="content">
+
+  <!-- PANEL 0: RELLENAR -->
+  <div class="panel on" id="p0">
+    <div class="info-bar" id="site-bar" style="display:none">
+      <span>📄</span>
+      <span class="site-name" id="site-lbl"></span>
+      <button class="rescan-btn" id="btn-rescan" title="Volver a escanear la página">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        Re-escanear
+      </button>
+    </div>
+    <div id="scan-summary"></div>
+    <button class="btn primary" id="btn-autofill">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+      Autorellenar desde Mi CV
+    </button>
+    <div class="divider"></div>
+    <div id="scan-area"><div class="warn-bar">Cargando campos...</div></div>
+    <button class="btn ghost" id="btn-fill">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      Rellenar valores escritos arriba
+    </button>
+    <button class="btn ghost" id="btn-remember" style="background:#fef3c7; border-color:#fde68a; color:#a16207">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      💾 Recordar todo lo escrito
+    </button>
+    <button class="btn ghost" id="btn-save">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/></svg>
+      Guardar perfil para este sitio
+    </button>
+  </div>
+
+  <!-- PANEL 1: MI CV -->
+  <div class="panel" id="p1">
+    <div class="help">Llena estos campos una vez. SmartFill detectará qué pide cada formulario y rellenará automáticamente.</div>
+
+    <div class="section open" data-sec="cuenta">
+      <div class="section-h">
+        <span>🔐 Cuenta (login y registro)</span>
+        <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+      </div>
+      <div class="section-body">
+        <div class="help">Para crear cuentas o iniciar sesión. Se guarda solo en tu navegador (chrome.storage.local). Si te preocupa la seguridad, usa el gestor de contraseñas de Chrome para sitios reales.</div>
+        <div><span class="lbl">Nombre de usuario</span><input type="text" id="cv-username" placeholder="juanperez (opcional)"></div>
+        <div><span class="lbl">Contraseña</span><input type="password" id="cv-password" placeholder="••••••••"></div>
+        <label style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--sub); cursor:pointer;">
+          <input type="checkbox" id="cv-show-pwd" style="width:auto;"> Mostrar contraseña
+        </label>
+      </div>
+    </div>
+
+    <div class="section open" data-sec="personal">
+      <div class="section-h">
+        <span>👤 Datos personales</span>
+        <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+      </div>
+      <div class="section-body">
+        <div class="row2">
+          <div><span class="lbl">Nombres</span><input type="text" id="cv-firstName" placeholder="Juan Carlos"></div>
+          <div><span class="lbl">Apellidos</span><input type="text" id="cv-lastName" placeholder="Pérez Gómez"></div>
+        </div>
+        <div class="row2">
+          <div><span class="lbl">Tipo doc.</span>
+            <select id="cv-docType">
+              <option value="">— Elegir —</option>
+              <option value="CC">Cédula de ciudadanía</option>
+              <option value="CE">Cédula de extranjería</option>
+              <option value="TI">Tarjeta de identidad</option>
+              <option value="PA">Pasaporte</option>
+              <option value="NIT">NIT</option>
+              <option value="RC">Registro civil</option>
+            </select>
+          </div>
+          <div><span class="lbl">Nº documento</span><input type="text" id="cv-docNumber" placeholder="1234567890"></div>
+        </div>
+        <div class="row2">
+          <div><span class="lbl">Fecha nacimiento</span><input type="date" id="cv-birthDate"></div>
+          <div><span class="lbl">Género</span>
+            <select id="cv-gender">
+              <option value="">— Elegir —</option>
+              <option value="Masculino">Masculino</option>
+              <option value="Femenino">Femenino</option>
+              <option value="Otro">Otro</option>
+            </select>
+          </div>
+        </div>
+        <div><span class="lbl">Estado civil</span>
+          <select id="cv-maritalStatus">
+            <option value="">— Elegir —</option>
+            <option value="Soltero">Soltero(a)</option>
+            <option value="Casado">Casado(a)</option>
+            <option value="Unión libre">Unión libre</option>
+            <option value="Divorciado">Divorciado(a)</option>
+            <option value="Viudo">Viudo(a)</option>
+          </select>
+        </div>
+        <div><span class="lbl">Nacionalidad</span><input type="text" id="cv-nationality" placeholder="Colombiana"></div>
+      </div>
+    </div>
+
+    <div class="section" data-sec="contact">
+      <div class="section-h">
+        <span>📧 Contacto</span>
+        <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+      </div>
+      <div class="section-body">
+        <div><span class="lbl">Email</span><input type="email" id="cv-email" placeholder="juan@email.com"></div>
+        <div class="row2">
+          <div><span class="lbl">Celular</span><input type="tel" id="cv-phone" placeholder="3001234567"></div>
+          <div><span class="lbl">Tel. fijo</span><input type="tel" id="cv-landline" placeholder="6041234567"></div>
+        </div>
+        <div><span class="lbl">Dirección</span><input type="text" id="cv-address" placeholder="Cra 50 # 25-30"></div>
+        <div class="row2">
+          <div><span class="lbl">País</span><input type="text" id="cv-country" placeholder="Colombia"></div>
+          <div><span class="lbl">Departamento</span><input type="text" id="cv-state" placeholder="Antioquia"></div>
+        </div>
+        <div class="row2">
+          <div><span class="lbl">Ciudad</span><input type="text" id="cv-city" placeholder="Medellín"></div>
+          <div><span class="lbl">Código postal</span><input type="text" id="cv-postalCode" placeholder="050001"></div>
+        </div>
+        <div><span class="lbl">LinkedIn</span><input type="url" id="cv-linkedin" placeholder="https://linkedin.com/in/..."></div>
+        <div><span class="lbl">Portafolio / Web</span><input type="url" id="cv-website" placeholder="https://miweb.com"></div>
+      </div>
+    </div>
+
+    <div class="section" data-sec="profesional">
+      <div class="section-h">
+        <span>💼 Perfil profesional</span>
+        <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+      </div>
+      <div class="section-body">
+        <div><span class="lbl">Cargo / Profesión</span><input type="text" id="cv-currentRole" placeholder="Ingeniero de Software"></div>
+        <div class="row2">
+          <div><span class="lbl">Años de experiencia</span><input type="number" id="cv-yearsExp" placeholder="3" min="0"></div>
+          <div><span class="lbl">Aspiración salarial</span><input type="number" id="cv-salary" placeholder="3000000" min="0"></div>
+        </div>
+        <div><span class="lbl">Resumen profesional</span>
+          <textarea id="cv-summary" placeholder="Soy ingeniero con experiencia en..."></textarea>
+        </div>
+        <div><span class="lbl">Habilidades</span>
+          <textarea id="cv-skills" placeholder="JavaScript, Python, SQL, trabajo en equipo..."></textarea>
+        </div>
+        <div><span class="lbl">Idiomas</span><input type="text" id="cv-languages" placeholder="Español (nativo), Inglés (B2)"></div>
+      </div>
+    </div>
+
+    <div class="section" data-sec="educacion">
+      <div class="section-h">
+        <span>🎓 Educación</span>
+        <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+      </div>
+      <div class="section-body">
+        <div><span class="lbl">Nivel educativo</span>
+          <select id="cv-eduLevel">
+            <option value="">— Elegir —</option>
+            <option value="Bachiller">Bachiller</option>
+            <option value="Técnico">Técnico</option>
+            <option value="Tecnólogo">Tecnólogo</option>
+            <option value="Universitario">Universitario / Pregrado</option>
+            <option value="Especialización">Especialización</option>
+            <option value="Maestría">Maestría</option>
+            <option value="Doctorado">Doctorado</option>
+          </select>
+        </div>
+        <div><span class="lbl">Institución</span><input type="text" id="cv-university" placeholder="Universidad EAFIT"></div>
+        <div><span class="lbl">Título obtenido</span><input type="text" id="cv-degree" placeholder="Ingeniería de Sistemas"></div>
+        <div class="row2">
+          <div><span class="lbl">Año graduación</span><input type="number" id="cv-graduationYear" placeholder="2024" min="1950" max="2099"></div>
+          <div><span class="lbl">Estado</span>
+            <select id="cv-eduStatus">
+              <option value="">— Elegir —</option>
+              <option value="En curso">En curso</option>
+              <option value="Graduado">Graduado</option>
+              <option value="Trunco">Trunco</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section" data-sec="experiencia">
+      <div class="section-h">
+        <span>🏢 Última experiencia</span>
+        <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+      </div>
+      <div class="section-body">
+        <div><span class="lbl">Empresa</span><input type="text" id="cv-lastCompany" placeholder="Empresa S.A.S"></div>
+        <div><span class="lbl">Cargo</span><input type="text" id="cv-lastRole" placeholder="Desarrollador Junior"></div>
+        <div class="row2">
+          <div><span class="lbl">Inicio</span><input type="date" id="cv-lastStart"></div>
+          <div><span class="lbl">Fin</span><input type="date" id="cv-lastEnd"></div>
+        </div>
+        <div><span class="lbl">Funciones</span>
+          <textarea id="cv-lastRoleDesc" placeholder="Desarrollé funcionalidades de..."></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="section" data-sec="memoria">
+      <div class="section-h">
+        <span>📚 Datos memorizados de otros sitios</span>
+        <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+      </div>
+      <div class="section-body">
+        <div class="help">Todo lo que SmartFill ha aprendido de los formularios que llenaste y guardaste con <b>💾 Recordar todo</b>. Útil para campos que no están en el CV estándar (ej: "¿Cómo nos conociste?", referidos, etc.).</div>
+        <div id="memory-list"></div>
+      </div>
+    </div>
+
+    <button class="btn primary" id="btn-save-cv">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/></svg>
+      Guardar Mi CV
+    </button>
+  </div>
+
+  <!-- PANEL 2: GUARDADAS -->
+  <div class="panel" id="p2">
+    <input type="text" id="search" placeholder="🔍  Buscar por dominio..."/>
+    <div id="saved-list"></div>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+<script src="popup.js"></script>
+</body>
+</html>
